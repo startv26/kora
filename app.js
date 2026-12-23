@@ -210,7 +210,7 @@
   function fetchUs(usDate, force) {
     if (!force && state.raw[usDate]) return Promise.resolve(state.raw[usDate]);
     if (!force && state.inflight[usDate]) return state.inflight[usDate];
-    var p = fetch(API + usDate, { cache: 'no-store' })
+    var p = fetch(API + String(usDate).replace(/-/g, ''), { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
       .then(function (j) { state.raw[usDate] = (j && j.events) || []; return state.raw[usDate]; })
       .catch(function () { if (!state.raw[usDate]) state.raw[usDate] = []; return state.raw[usDate]; })
