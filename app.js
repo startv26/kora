@@ -216,8 +216,13 @@
   function fetchUs(usDate, force) {
     if (!force && state.raw[usDate]) return Promise.resolve(state.raw[usDate]);
     if (state.inflight[usDate]) return state.inflight[usDate];
-    var p = one(usDate).catch(function () {
-      return new Promise(function (res) { setTimeout(res, 900); }).then(function () { return one(usDate); });
+    var wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
+    var p = one(usDate).catch(function (e1) {
+      state.lastErr = String(e1 && e1.message || e1);
+      return wait(900).then(function () { return one(usDate); });
+    }).catch(function (e2) {
+      state.lastErr = String(e2 && e2.message || e2);
+      return wait(2500).then(function () { return one(usDate); });
     }).then(function (evs) {
       state.raw[usDate] = evs;
       state.fetched[usDate] = true;
