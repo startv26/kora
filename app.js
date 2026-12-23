@@ -110,7 +110,7 @@
 
   var state = {
     sel: '', followed: [], notify: false, notified: {},
-    raw: {}, inflight: {}, events: {}, loading: true, failed: false, lastUpdate: 0
+    raw: {}, fetched: {}, inflight: {}, probed: {}, events: {}, loading: true, failed: false, lastUpdate: 0
   };
 
   /* ---------- storage ---------- */
@@ -207,14 +207,25 @@
     };
   }
 
+  function one(usDate) {
+    return fetch(API + String(usDate).replace(/-/g, ''), { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function (j) { return (j && j.events) || []; });
+  }
   function fetchUs(usDate, force) {
     if (!force && state.raw[usDate]) return Promise.resolve(state.raw[usDate]);
-    if (!force && state.inflight[usDate]) return state.inflight[usDate];
-    var p = fetch(API + String(usDate).replace(/-/g, ''), { cache: 'no-store' })
-      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
-      .then(function (j) { state.raw[usDate] = (j && j.events) || []; return state.raw[usDate]; })
-      .catch(function () { if (!state.raw[usDate]) state.raw[usDate] = []; return state.raw[usDate]; })
-      .then(function (v) { delete state.inflight[usDate]; return v; });
+    if (state.inflight[usDate]) return state.inflight[usDate];
+    var p = one(usDate).catch(function () {
+      return new Promise(function (res) { setTimeout(res, 900); }).then(function () { return one(usDate); });
+    }).then(function (evs) {
+      state.raw[usDate] = evs;
+      state.fetched[usDate] = true;
+      return evs;
+    }).catch(function () {
+      if (!state.raw[usDate]) state.raw[usDate] = [];
+      return state.raw[usDate];
+    }).then(function (v) { delete state.inflight[usDate]; return v; });
     state.inflight[usDate] = p;
     return p;
   }
@@ -244,11 +255,13 @@
     return out;
   }
 
-  function loadAll() {
+  function loadAround(key) {
+    var need = usDatesFor([key]);
+    var fresh = need.filter(function (d) { return !state.fetched[d]; });
+    if (!fresh.length) { regroup(); state.loading = false; render(); return Promise.resolve(); }
     state.loading = true;
-    var keys = stripKeys();
-    var need = usDatesFor(keys);
-    return Promise.all(need.map(function (d) { return fetchUs(d, false); })).then(function (res) {
+    render();
+    return Promise.all(fresh.map(function (d) { return fetchUs(d, false); })).then(function (res) {
       var total = 0;
       for (var i = 0; i < res.length; i++) total += (res[i] || []).length;
       state.failed = total === 0;
@@ -256,6 +269,12 @@
       state.lastUpdate = Date.now();
       regroup();
       render();
+      checkReminders();
+      if (!(state.events[key] || []).length && !state.probed[key]) {
+        state.probed[key] = true;
+        var more = [keyAdd(key, 1), keyAdd(key, 2), keyAdd(key, 3)];
+        Promise.all(more.map(function (d) { return fetchUs(d, false); })).then(function () { regroup(); render(); });
+      }
     });
   }
 
@@ -321,7 +340,7 @@
       html += '<button class="dchip' + (k === state.sel ? ' sel' : '') + (k === t ? ' today' : '') + '" data-date="' + k + '">' +
         '<span class="dw">' + esc(dw) + '</span>' +
         '<span class="dn">' + d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + '</span>' +
-        '<span class="cnt">' + (state.loading ? '...' : (n ? n + ' ماتش' : 'بلا ماتشات')) + '</span>' +
+        '<span class="cnt">' + (!state.fetched[keyAdd(k, -1)] && !state.fetched[k] ? '' : (n ? n + ' ماتش' : 'بلا ماتشات')) + '</span>' +
         '</button>';
     }
     el.dates.innerHTML = html;
@@ -548,6 +567,7 @@
       if (!b) return;
       state.sel = b.getAttribute('data-date');
       render();
+      loadAround(state.sel);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
@@ -617,7 +637,7 @@
 
     bind();
     render();
-    loadAll();
+    loadAround(state.sel);
 
     setInterval(function () { refreshToday(); }, 60000);
     setInterval(function () { checkReminders(); }, 30000);
