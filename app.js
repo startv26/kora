@@ -120,14 +120,22 @@
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
   /* ---------- dates ---------- */
-  var kf = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
-  var tf = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false });
-  function localKey(d) {
-    var p = kf.formatToParts(d), o = {};
-    for (var i = 0; i < p.length; i++) o[p[i].type] = p[i].value;
-    return o.year + '-' + o.month + '-' + o.day;
+  /* توقيت المغرب: UTC+1، و كيرجع UTC+0 ف رمضان. الجدول محسوب من قاعدة بيانات المناطق الزمنية (2026-2032)
+     باش ما نعولوش على بيانات التوقيت اللي فالمتصفح. */
+  var MA_OFF = [["2026-01-01T00:00Z",1],["2026-02-15T02:00Z",0],["2026-03-22T02:00Z",1],["2027-02-07T02:00Z",0],["2027-03-14T02:00Z",1],["2028-01-23T02:00Z",0],["2028-03-05T02:00Z",1],["2029-01-14T02:00Z",0],["2029-02-18T02:00Z",1],["2029-12-30T02:00Z",0],["2030-02-10T02:00Z",1],["2030-12-22T02:00Z",0],["2031-01-26T02:00Z",1],["2031-12-14T02:00Z",0],["2032-01-18T02:00Z",1],["2032-11-28T02:00Z",0]];
+  var MA_OFF_MS = MA_OFF.map(function (r) { return [Date.parse(r[0]), r[1]]; });
+  function offsetAt(ms) {
+    var o = null;
+    for (var i = 0; i < MA_OFF_MS.length; i++) { if (ms >= MA_OFF_MS[i][0]) o = MA_OFF_MS[i][1]; else break; }
+    return o === null ? 1 : o;
   }
-  function localTime(iso) { try { return tf.format(new Date(iso)); } catch (e) { return '--:--'; } }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function partsLocal(ms) {
+    var d = new Date(ms + offsetAt(ms) * 3600000);
+    return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), da: d.getUTCDate(), hh: d.getUTCHours(), mm: d.getUTCMinutes(), wd: d.getUTCDay() };
+  }
+  function localKey(d) { var p = partsLocal(d.getTime()); return p.y + '-' + pad2(p.mo + 1) + '-' + pad2(p.da); }
+  function localTime(iso) { try { var p = partsLocal(new Date(iso).getTime()); return pad2(p.hh) + ':' + pad2(p.mm); } catch (e) { return '--:--'; } }
   function keyDate(k) { var a = k.split('-'); return new Date(Date.UTC(+a[0], +a[1] - 1, +a[2], 12)); }
   function keyAdd(k, n) {
     var d = keyDate(k); d.setUTCDate(d.getUTCDate() + n);
