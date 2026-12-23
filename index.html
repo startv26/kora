@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>كورة — مباريات اليوم</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="مباريات كرة القدم اليوم، النتائج المباشرة، والفرق اللي كتتبع.">
+<style>
+  :root{
+    --bg:#0b0f14; --card:#141c26; --card2:#18222e; --line:#22303f;
+    --txt:#e9f0f7; --dim:#8ea3b8; --acc:#2ee06a; --acc-dim:#125c33;
+    --live:#ff4d4d; --warn:#ffb020; --radius:14px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:"Noto Kufi Arabic","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif;
+    font-size:15px; line-height:1.5; padding-bottom:96px;
+    overscroll-behavior-y:contain;
+  }
+  button{font-family:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  img{display:block}
+  .wrap{max-width:640px;margin:0 auto}
+
+  /* header */
+  header{
+    position:sticky;top:0;z-index:30;background:rgba(11,15,20,.94);
+    backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;
+  }
+  .hd{display:flex;align-items:center;gap:10px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px;letter-spacing:.2px}
+  .brand .dot{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--acc),#0ea5e9);
+    display:grid;place-items:center;font-size:15px;color:#05230f}
+  .hd .sub{font-size:11.5px;color:var(--dim);font-weight:600;margin-top:2px}
+  .hd-actions{margin-inline-start:auto;display:flex;gap:6px}
+  .icon-btn{width:38px;height:38px;border-radius:11px;background:var(--card);border:1px solid var(--line);
+    display:grid;place-items:center;font-size:16px;color:var(--txt)}
+  .icon-btn:active{transform:scale(.95)}
+  .icon-btn.on{background:var(--acc-dim);border-color:#1c7a45;color:#bdf7d2}
+  .spin{animation:sp .9s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* date strip */
+  .dates{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none;
+    position:sticky;top:59px;z-index:29;background:rgba(11,15,20,.94);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line)}
+  .dates::-webkit-scrollbar{display:none}
+  .dchip{flex:0 0 auto;min-width:62px;padding:7px 10px;border-radius:12px;background:var(--card);
+    border:1px solid var(--line);text-align:center;color:var(--dim)}
+  .dchip .dw{font-size:11px;font-weight:700}
+  .dchip .dn{font-size:14px;font-weight:800;color:var(--txt);margin-top:1px}
+  .dchip.sel{background:var(--acc);border-color:var(--acc);color:#04240f}
+  .dchip.sel .dn{color:#04240f}
+  .dchip.today:not(.sel){border-color:#2a6b46}
+  .dchip .cnt{display:block;font-size:9.5px;margin-top:2px;opacity:.85}
+
+  /* sections */
+  main{padding:12px 14px 20px}
+  .sec-h{display:flex;align-items:center;gap:8px;margin:16px 2px 8px;font-size:13px;font-weight:800;color:var(--dim)}
+  .sec-h .bar{width:3px;height:14px;border-radius:2px;background:var(--acc)}
+  .sec-h .n{margin-inline-start:auto;font-weight:700;font-size:11.5px;color:#5f7488}
+
+  .lgroup{margin-bottom:14px}
+  .lhead{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card2);
+    border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;font-size:12.5px;font-weight:800}
+  .lhead .flag{font-size:14px}
+  .lhead .cnt{margin-inline-start:auto;color:var(--dim);font-size:11px;font-weight:700}
+  .lbody{background:var(--card);border:1px solid var(--line);border-radius:0 0 12px 12px;overflow:hidden}
+
+  .m{display:flex;gap:10px;padding:11px 10px;border-bottom:1px solid var(--line)}
+  .m:last-child{border-bottom:0}
+  .m.fol{background:linear-gradient(90deg,rgba(46,224,106,.10),transparent 60%)}
+  .m-side{flex:0 0 62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  .m-time{font-size:14.5px;font-weight:800;letter-spacing:.3px}
+  .m-time.done{color:var(--dim);font-weight:700;font-size:13px}
+  .badge{font-size:10px;font-weight:800;padding:2px 6px;border-radius:7px;background:#1d2836;color:var(--dim);white-space:nowrap}
+  .badge.live{background:rgba(255,77,77,.14);color:var(--live)}
+  .badge.live .pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--live);margin-inline-end:3px;
+    animation:pl 1.2s infinite}
+  @keyframes pl{0%,100%{opacity:1}50%{opacity:.25}}
+  .badge.ft{background:#1b2634;color:#9fb4c9}
+  .badge.off{background:rgba(255,176,32,.14);color:var(--warn)}
+
+  .m-teams{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;justify-content:center}
+  .t-row{display:flex;align-items:center;gap:8px;min-width:0}
+  .t-row img{width:21px;height:21px;object-fit:contain;flex:0 0 21px}
+  .t-row .tn{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .t-row .sc{margin-inline-start:auto;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;min-width:16px;text-align:center}
+  .t-row.lose .tn,.t-row.lose .sc{color:#9aadc0;font-weight:600}
+  .t-row.win .tn{font-weight:800}
+  .star{flex:0 0 auto;width:26px;height:26px;display:grid;place-items:center;font-size:15px;color:#40566c;border-radius:8px}
+  .star.on{color:var(--acc)}
+  .star:active{background:#1c2836}
+  .m-venue{font-size:10.5px;color:#5f7488;padding:0 12px 8px;margin-top:-4px}
+
+  /* pinned */
+  .pin-card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:8px}
+  .pin-top{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);font-weight:700;margin-bottom:6px}
+  .pin-next{margin-inline-start:auto;font-size:10.5px;color:#5f7488}
+  .empty{text-align:center;color:var(--dim);padding:26px 16px;font-size:13.5px}
+  .empty .big{font-size:34px;margin-bottom:8px}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:11px;background:var(--acc);
+    color:#04240f;font-weight:800;font-size:13px;margin-top:10px}
+  .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--txt)}
+
+  /* banner */
+  #banner{position:fixed;inset-inline:10px;bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:40;
+    display:none;max-width:620px;margin:0 auto}
+  #banner.show{display:block}
+  .bn{background:linear-gradient(135deg,#12432a,#0e2a3d);border:1px solid #1f6b43;border-radius:14px;
+    padding:11px 13px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+  .bn .ic{font-size:20px}
+  .bn .tx{flex:1;min-width:0}
+  .bn .t1{font-size:13px;font-weight:800}
+  .bn .t2{font-size:11.5px;color:#a9c7b6}
+  .bn .x{color:#8fb3a0;font-size:16px;padding:4px}
+
+  /* sheet */
+  #sheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(0,0,0,.6)}
+  #sheet.show{display:block}
+  .sheet-in{position:absolute;inset-inline:0;bottom:0;max-height:86vh;overflow-y:auto;
+    background:#0f151d;border-radius:18px 18px 0 0;border-top:1px solid var(--line);
+    padding:8px 16px calc(env(safe-area-inset-bottom) + 22px);max-width:640px;margin:0 auto}
+  .grab{width:42px;height:4px;border-radius:2px;background:#2a3a4a;margin:8px auto 14px}
+  .sheet-h{display:flex;align-items:center;font-size:16px;font-weight:800;margin-bottom:12px}
+  .sheet-h .x{margin-inline-start:auto;color:var(--dim);font-size:20px;padding:0 4px}
+  .row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row img{width:26px;height:26px;object-fit:contain}
+  .row .nm{font-weight:700;font-size:14px}
+  .row .del{margin-inline-start:auto;color:var(--live);font-size:12.5px;font-weight:800;padding:6px 8px}
+  .sw{margin-inline-start:auto;width:46px;height:27px;border-radius:20px;background:#243342;position:relative;transition:.18s}
+  .sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:#8ea3b8;transition:.18s}
+  .sw.on{background:var(--acc-dim)}
+  .sw.on::after{inset-inline-start:22px;background:var(--acc)}
+  .hint{font-size:11.5px;color:var(--dim);line-height:1.6;margin:6px 0 0}
+  .search{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);
+    border-radius:11px;padding:11px 12px;font-family:inherit;font-size:14px;margin:4px 0 8px}
+  .sr{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .sr .add{margin-inline-start:auto;color:var(--acc);font-weight:800;font-size:12.5px;padding:6px 8px}
+  footer{text-align:center;color:#4d6076;font-size:11px;padding:18px 20px 30px;line-height:1.7}
+  .skel{height:64px;border-radius:12px;background:linear-gradient(90deg,#141c26,#1b2734,#141c26);
+    background-size:200% 100%;animation:sh 1.2s infinite;margin-bottom:8px}
+  @keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="hd">
+      <div class="brand"><span class="dot">⚽</span><div>كورة<div class="sub" id="todayLine">مباريات اليوم</div></div></div>
+      <div class="hd-actions">
+        <button class="icon-btn" id="btnRefresh" aria-label="تحديث">↻</button>
+        <button class="icon-btn" id="btnFollows" aria-label="الفرق">★</button>
+      </div>
+    </div>
+  </header>
+  <nav class="dates" id="dates"></nav>
+  <main>
+    <div id="pinnedWrap"></div>
+    <div id="list"></div>
+    <footer>
+      المصدر: ESPN (بيانات مجانية عامة) · التوقيت: الدار البيضاء<br>
+      مباريات ونتائج فقط، بلا بث.
+    </footer>
+  </main>
+</div>
+<div id="banner"></div>
+<div id="sheet"><div class="sheet-in">
+  <div class="grab"></div>
+  <div class="sheet-h">الفرق اللي كتتبع<span class="x" id="sheetX">×</span></div>
+  <div class="row" style="border-bottom:1px solid var(--line)">
+    <div><div class="nm">تنبيه قبل الماتش</div><div class="hint">إشعار 30 دقيقة قبل بداية ماتش ديال فريق كتتبع، و إشعار فبداية الماتش. كيخدم ملي التطبيق محلول فالمتصفح.</div></div>
+    <div class="sw" id="swNotify"></div>
+  </div>
+  <div id="followList"></div>
+  <div class="sheet-h" style="margin-top:18px;font-size:14px">زيد فريق</div>
+  <input class="search" id="teamSearch" placeholder="قلب على فريق..." autocomplete="off">
+  <div id="searchResults"></div>
+</div></div>
+<script src="app.js"></script>
+</body>
+</html>
